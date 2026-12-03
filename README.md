@@ -4,8 +4,7 @@
 
 Tablog is a lightweight, zero-dependency, single-file HTML application that runs entirely in your browser. No servers, no uploads, no build steps. Just drop your files in and go.
 
-![Tablog Screenshot](screenshot.png) 
-<!-- Note: Add a screenshot.png to your repo and uncomment the line above! -->
+[Tablog Screenshot](screenshot.png) 
 
 ## Features
 
