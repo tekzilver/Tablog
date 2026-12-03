@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablog - CSV, TSV, & Log Viewer by Tekzilver</title>
+<!-- Open Source Placeholder: Users can drop in their own favicon.ico -->
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<style>
+  :root {
+    --fg:#1c1e21; --muted:#606770; --bg:#f5f6f7; --card:#fff;
+    --border:#dcdfe3; --accent:#1558b0; --accent-bg:#e8f0fb;
+    --chip:#eef2f7; --warn:#a13b00; --warn-bg:#fff4e5; --warn-border:#f8c971;
+    --ok:#1a7f37;
+  }
+  * { box-sizing: border-box; }
+  html,body { margin:0; padding:0; }
+  body {
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg); background: var(--bg);
+    display: flex; flex-direction: column; min-height: 100vh;
+  }
+  
+  /* HEADER */
+  header {
+    position: sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--border);
+    padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+  }
+  header .logo-container {
+    display: flex; align-items: center; justify-content: center;
+    height: 40px; width: 40px; border-radius: 8px; overflow: hidden;
+    background: #110b22; flex: 0 0 auto; transition: transform 0.2s ease;
+  }
+  header .logo-container:hover { transform: scale(1.05); }
+  header .logo-container img { height: 100%; width: 100%; object-fit: contain; display: block; }
+  header h1 { font-size:16px; margin:0; font-weight:650; }
+  header h1 span { font-weight: 400; color: var(--muted); }
+  header .spacer { flex:1; }
+  
+  /* WARNING BANNER */
+  .warning-banner {
+    background: var(--warn-bg); border-bottom: 1px solid var(--warn-border);
+    color: var(--warn); padding: 10px 16px; font-size: 13px; text-align: center; font-weight: 500;
+  }
+  .warning-banner strong { font-weight: 700; }
+
+  /* CONTROLS */
+  button {
+    font:inherit; padding:6px 12px; border:1px solid var(--border); background:#fff;
+    border-radius:6px; cursor:pointer; color:var(--fg);
+  }
+  button:hover { border-color:#b6bcc4; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover { filter:brightness(1.05); }
+  button:disabled { opacity:.5; cursor:default; }
+  input[type=search] {
+    font:inherit; padding:6px 10px; border:1px solid var(--border); border-radius:6px; min-width:260px;
+  }
+  .viewtoggle { display:inline-flex; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+  .viewtoggle button { border:0; border-radius:0; padding:6px 10px; }
+  .viewtoggle button.on { background:var(--accent-bg); color:var(--accent); font-weight:600; }
+
+  /* LAYOUT */
+  main { width: 100%; max-width: 100%; padding: 16px; flex: 1; display: flex; flex-direction: column; }
+
+  footer {
+    text-align: center; padding: 20px; font-size: 12px; color: var(--muted);
+    border-top: 1px solid var(--border); background: #fff; margin-top: 40px;
+  }
+  footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
+
+  #drop {
+    border:2px dashed var(--border); border-radius:12px; background:#fff;
+    padding:34px 18px; text-align:center; color:var(--muted); cursor:pointer;
+    transition: border-color .15s, background .15s;
+  }
+  #drop.hover { border-color:var(--accent); background:var(--accent-bg); color:var(--accent); }
+  #drop strong { color:var(--fg); }
+  #drop .hint { font-size:12px; margin-top:6px; }
+
+  #status { margin:10px 0; font-size:12.5px; color:var(--muted); min-height:1.2em; }
+  #status .err { color:var(--warn); }
+  #status .ok { color:var(--ok); }
+
+  /* CARDS */
+  .poc {
+    background:var(--card); border:1px solid var(--border); border-radius:10px;
+    margin:14px 0; overflow:hidden;
+  }
+  .poc-head {
+    padding:12px 14px; border-bottom:1px solid var(--border); background:#fafbfc;
+    display:flex; gap:10px; align-items:baseline; flex-wrap:wrap;
+  }
+  .poc-head .name { font-size:16px; font-weight:650; }
+  .poc-head .handle { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:12px; color:var(--muted); background:var(--chip); padding:2px 6px; border-radius:4px; }
+  .poc-head .meta { margin-left:auto; font-size:12.5px; color:var(--muted); }
+
+  .snap { border-top:1px dashed var(--border); padding:12px 14px; }
+  .snap:first-child { border-top:0; }
+  .snap.latest { background: linear-gradient(0deg, #fbfdff, #fbfdff); }
+  .badge {
+    display:inline-block; font-size:11.5px; font-weight:600; letter-spacing:.02em;
+    padding:2px 8px; border-radius:999px; background:var(--chip); color:var(--muted);
+    text-transform:uppercase;
+  }
+  .badge.created { background:#e6f4ea; color:var(--ok); }
+  .badge.modified { background:var(--warn-bg); color:var(--warn); }
+  .badge.current { background:var(--accent-bg); color:var(--accent); }
+  .snap-head { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .snap-head .date { font-weight:600; }
+
+  dl.fields { display:grid; grid-template-columns: 150px 1fr; gap:4px 12px; margin:0; }
+  dl.fields dt { color:var(--muted); font-size:12.5px; padding-top:1px; }
+  dl.fields dd { margin:0; white-space:pre-wrap; word-break:break-word; }
+  dl.fields dd.empty::after { content:"—"; color:var(--border); }
+
+  /* TABLES */
+  table.grid { border-collapse:collapse; width:100%; background:#fff;
+    border:1px solid var(--border); border-radius:8px; overflow:hidden; table-layout: auto; }
+  table.grid th, table.grid td {
+    border-bottom:1px solid var(--border); padding:7px 9px; text-align:left; vertical-align:top;
+    font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width: 400px;
+  }
+  
+  table.grid.logfile td { max-width: 900px; }
+  
+  /* Fixed sticky header position */
+  table.grid th { background:#fafbfc; font-weight:600; cursor:pointer; user-select:none; position:sticky; top:0; z-index: 5; }
+  table.grid th:hover { background:#f0f2f5; }
+  table.grid th .arrow { color:var(--border); margin-left:4px; }
+  table.grid tr.row { cursor:pointer; }
+  table.grid tr.row:hover td { background:#fbfdff; }
+  table.grid tr.detail td { background:#fafbfc; white-space:pre-wrap; font-size:12.5px; }
+  table.grid tr.detail dl { display:grid; grid-template-columns:150px 1fr; gap:3px 12px; margin:0; }
+  table.grid tr.detail dt { color:var(--muted); }
+  table.grid tr.detail dd { margin:0; white-space:pre-wrap; font-family: ui-monospace, monospace; }
+  
+  .copy-btn {
+    margin-top: 10px; background: #fff; border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;
+  }
+  .copy-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+
+  .empty { text-align:center; color:var(--muted); padding:40px 10px; }
+  .filebadge { font-size:11.5px; color:var(--muted); background:var(--chip); padding:2px 7px; border-radius:999px; }
+  
+  @media print {
+    header, .warning-banner, #drop, #status, .no-print, footer, .copy-btn { display:none !important; }
+    body { background:#fff; }
+    main { max-width:none; padding:0; }
+    .poc { break-inside: avoid; border-color:#bbb; }
+    .snap { break-inside: avoid; }
+    table.grid { font-size:11px; }
+    table.grid th { position:static; }
+    table.grid td { max-width:none; white-space:pre-wrap; }
+    a { color:inherit; text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="https://tekzilver.com" target="_blank" title="Powered by Tekzilver" class="no-print">
+    <div class="logo-container">
+      <!-- Open Source Placeholder: Users can drop in their own logo.png -->
+      <img src="logo.png" alt="Logo" onerror="this.style.display='none'">
+    </div>
+  </a>
+  <h1>Tablog <span>by Tekzilver</span></h1>
+  <div class="spacer"></div>
+  <input type="search" id="q" placeholder="Search all fields…" disabled>
+  <div class="viewtoggle" id="viewtoggle" style="display:none">
+    <button data-view="auto" class="on">Auto</button>
+    <button data-view="cards">Cards</button>
+    <button data-view="table">Table</button>
+  </div>
+  <button id="print" disabled>Print</button>
+  <button id="clear" disabled>Clear</button>
+  <button class="primary" id="pick">Choose files…</button>
+  <input type="file" id="file" multiple accept=".tsv,.txt,.csv,.log,text/tab-separated-values,text/csv,text/plain" hidden>
+</header>
+
+<div class="warning-banner">
+  ⚠️ <strong>Security Warning:</strong> Always exercise caution when copying payload data to your clipboard, as it may contain malicious code. Tekzilver will not be responsible for any consequences in any way. Users use Tablog at their own risk.
+</div>
+
+<main>
+  <div id="drop">
+    <div><strong>Drop CSV, TSV, or Log files here</strong> or click to choose</div>
+    <div class="hint">Multiple files OK · Comma, Tab, or Space delimited · parsed locally, never uploaded</div>
+  </div>
+  <div id="status"></div>
+  <div id="output"></div>
+</main>
+
+<footer>
+  Powered by <a href="https://tekzilver.com" target="_blank" rel="noopener">Tekzilver</a>.<br>
+  <span style="font-size:11px;">Users must exercise caution when copying payload data, as it may be malicious. Use Tablog at your own risk; Tekzilver is not responsible for any consequences.</span>
+</footer>
+
+<script>
+"use strict";
+
+function parseDelimited(text, delimiter) {
+  const rows = [];
+  let row = [], field = "", i = 0, inQuotes = false, n = text.length;
+  if (text.charCodeAt(0) === 0xFEFF) i = 1;
+  
+  if (delimiter === " ") {
+      return text.split(/\r?\n/).filter(l => l.trim() !== "").map(line => {
+          const match = line.match(/^(\S+) (\S+) (\S+) \[([^\]]+)\] "([^"]*)" (\S+) (\S+) "([^"]*)" "([^"]*)"/);
+          if (match) return [match[1], match[2], match[3], match[4], match[5], match[6], match[7], match[8], match[9]];
+          return line.split(" ");
+      });
+  }
+
+  while (i < n) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i+1] === '"') { field += '"'; i += 2; continue; }
+        inQuotes = false; i++; continue;
+      }
+      field += c; i++; continue;
+    }
+    if (c === '"' && field === "") { inQuotes = true; i++; continue; }
+    if (c === delimiter) { row.push(field); field = ""; i++; continue; }
+    if (c === "\r") { i++; continue; }
+    if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; i++; continue; }
+    field += c; i++;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  while (rows.length && rows[rows.length-1].every(f => f === "")) rows.pop();
+  return rows;
+}
+
+function detectDelimiterAndSchema(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim() !== "").slice(0, 5);
+  if (!lines.length) return { delim: "\t", isLog: false };
+  const logRegex = /^(\S+) (\S+) (\S+) \[([^\]]+)\] "([^"]*)"/;
+  const isLog = lines.every(l => logRegex.test(l));
+  if (isLog) return { delim: " ", isLog: true };
+  const line = lines[0];
+  let tabs = 0, commas = 0, inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') inQ = !inQ;
+    else if (!inQ && c === "\t") tabs++;
+    else if (!inQ && c === ",") commas++;
+  }
+  return { delim: tabs >= commas ? "\t" : ",", isLog: false };
+}
+
+const POC_REQUIRED = ["POC Handle", "Action Date", "Action"];
+function normHeader(h) { return (h || "").replace(/^\uFEFF/, "").trim(); }
+
+const state = { datasets: [], view: "auto", query: "", sort: { key: null, dir: 1 } };
+
+function ingestFile(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result);
+        const { delim, isLog } = detectDelimiterAndSchema(text);
+        let rows = parseDelimited(text, delim);
+        let headers, body, schema;
+        
+        if (isLog) {
+          headers = ["IP", "Identity", "User", "Date", "Request", "Status", "Size", "Referrer", "User-Agent"];
+          body = rows.map(r => {
+            const obj = {};
+            for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? "";
+            return obj;
+          });
+          schema = "log file";
+        } else {
+          if (!rows.length) return resolve({ fileName: file.name, error: "empty file" });
+          headers = rows[0].map(normHeader);
+          body = rows.slice(1).map(r => {
+            const obj = {};
+            for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? "";
+            return obj;
+          });
+          const lower = headers.map(h => h.toLowerCase());
+          const has = (name) => lower.includes(name.toLowerCase());
+          schema = POC_REQUIRED.every(has) ? "contact history" : "generic data";
+        }
+        resolve({ fileName: file.name, headers, rows: body, schema, isLog, delimiter: delim });
+      } catch (e) {
+        resolve({ fileName: file.name, error: e.message });
+      }
+    };
+    reader.onerror = () => resolve({ fileName: file.name, error: "read error" });
+    reader.readAsText(file, "utf-8");
+  });
+}
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  setStatus("Parsing " + files.length + " file(s)…");
+  const results = await Promise.all(files.map(ingestFile));
+  const ok = results.filter(r => !r.error);
+  const bad = results.filter(r => r.error);
+  state.datasets.push(...ok);
+  state.sort = { key: null, dir: 1 };
+
+  const parts = [];
+  if (ok.length) {
+    const total = ok.reduce((a,d) => a + d.rows.length, 0);
+    parts.push(`<span class="ok">Loaded ${ok.length} file(s), ${total} row(s).</span>`);
+    const schemas = [...new Set(ok.map(d => d.schema))];
+    parts.push("Detected: " + schemas.map(s => `<em>${s}</em>`).join(", ") + ".");
+  }
+  if (bad.length) parts.push(`<span class="err">Failed: ` + bad.map(b => `${b.fileName} (${b.error})`).join("; ") + `</span>`);
+  setStatus(parts.join(" "));
+  refresh();
+}
+
+function setStatus(html) { document.getElementById("status").innerHTML = html; }
+
+function refresh() {
+  const hasData = state.datasets.length > 0;
+  document.getElementById("q").disabled = !hasData;
+  document.getElementById("print").disabled = !hasData;
+  document.getElementById("clear").disabled = !hasData;
+  document.getElementById("viewtoggle").style.display = hasData ? "" : "none";
+
+  const schemas = [...new Set(state.datasets.map(d => d.schema))];
+  let view = state.view;
+  if (view === "auto") view = (schemas.length === 1 && schemas[0] === "contact history") ? "cards" : "table";
+
+  const out = document.getElementById("output");
+  if (!hasData) { out.innerHTML = `<div class="empty">No files loaded yet.</div>`; return; }
+
+  const q = state.query.trim().toLowerCase();
+  const match = (obj) => {
+    if (!q) return true;
+    for (const k in obj) if (String(obj[k]).toLowerCase().includes(q)) return true;
+    return false;
+  };
+
+  const datasets = state.datasets.map(d => ({
+    ...d,
+    rows: q ? d.rows.filter(match) : d.rows,
+  }));
+
+  if (view === "cards" && datasets.every(d => d.schema === "contact history")) {
+    out.innerHTML = renderAllPocCards(datasets);
+  } else {
+    out.innerHTML = renderAllTables(datasets);
+    wireTableClicks(out);
+  }
+}
+
+function parseDateMMDDYYYY(s) {
+  const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec((s||"").trim());
+  return m ? new Date(+m[3], +m[1]-1, +m[2]) : new Date(0);
+}
+const DATE_FIELD = "Action Date", REG_FIELD = "Registration Date", HANDLE_FIELD = "POC Handle";
+
+function groupByPoc(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const key = (r[HANDLE_FIELD] || "").trim() || ((r["First Name"]||"") + " " + (r["Last Name"]||"")).trim() || "—";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  for (const arr of groups.values()) arr.sort((a,b) => parseDateMMDDYYYY(a[DATE_FIELD]) - parseDateMMDDYYYY(b[DATE_FIELD]));
+  return groups;
+}
+
+function esc(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+function renderSnapshot(row, isLatest) {
+  const action = (row["Action"] || "").trim();
+  const actionClass = action.toLowerCase() === "created" ? "created" : action.toLowerCase() === "modified" ? "modified" : "";
+  const date = (row[DATE_FIELD] || "").trim();
+  const skip = new Set([HANDLE_FIELD, DATE_FIELD, "Action", REG_FIELD]);
+  const order = ["First Name","Middle Name","Last Name","Company Name","Address","City","State/Province","Postal Code","Country","Comments","Phone","Email Addresses"];
+  const fields = [];
+  for (const k of order) if (!skip.has(k) && k in row) fields.push(k);
+  for (const k in row) if (!skip.has(k) && !fields.includes(k) && k !== "") fields.push(k);
+
+  const dl = fields.map(k => {
+    const v = String(row[k] ?? "").trim();
+    return `<dt>${esc(k)}</dt><dd class="${v ? "" : "empty"}">${esc(v)}</dd>`;
+  }).join("");
+
+  return `<div class="snap ${isLatest ? "latest" : ""}">
+    <div class="snap-head">
+      <span class="badge ${actionClass}">${esc(action || "snapshot")}</span>
+      <span class="date">${esc(date)}</span>
+      ${isLatest ? `<span class="badge current">latest</span>` : ""}
+    </div>
+    <dl class="fields">${dl}</dl>
+  </div>`;
+}
+
+function renderAllPocCards(datasets) {
+  let html = "";
+  for (const d of datasets) {
+    const groups = groupByPoc(d.rows);
+    html += `<div class="no-print" style="margin:14px 0 4px; display:flex; align-items:center; gap:8px">
+      <span class="filebadge">${esc(d.fileName)}</span>
+      <span style="font-size:12.5px;color:var(--muted)">${groups.size} contact(s), ${d.rows.length} snapshot row(s)</span>
+    </div>`;
+    for (const [handle, snaps] of groups) {
+      const first = snaps[0] || {};
+      const name = [first["First Name"], first["Middle Name"], first["Last Name"]].filter(Boolean).join(" ") || "Unnamed contact";
+      const reg = (first[REG_FIELD] || "").trim();
+      const snapsHtml = snaps.map((r, i) => renderSnapshot(r, i === snaps.length - 1)).join("");
+      html += `<section class="poc"><div class="poc-head">
+        <span class="name">${esc(name)}</span><span class="handle">${esc(handle)}</span>
+        <span class="meta">${reg ? "registered " + esc(reg) + " · " : ""}${snaps.length} snapshot(s)</span>
+      </div>${snapsHtml}</section>`;
+    }
+  }
+  return html || `<div class="empty">No matching rows.</div>`;
+}
+
+function compare(a, b) {
+  const an = a === "" ? null : Number(a); const bn = b === "" ? null : Number(b);
+  if (an !== null && bn !== null && !isNaN(an) && !isNaN(bn)) return an - bn;
+  return String(a).localeCompare(String(b), undefined, {numeric:true, sensitivity:"base"});
+}
+
+function renderAllTables(datasets) {
+  let html = "";
+  for (const d of datasets) {
+    const headers = d.headers; let rows = d.rows.slice();
+    if (state.sort.key && headers.includes(state.sort.key)) {
+      const k = state.sort.key, dir = state.sort.dir;
+      rows.sort((r1, r2) => dir * compare(r1[k], r2[k]));
+    }
+    
+    const ths = headers.map(h => {
+      const arrow = state.sort.key === h ? (state.sort.dir > 0 ? "▲" : "▼") : "";
+      return `<th data-key="${esc(h)}">${esc(h)}<span class="arrow">${arrow}</span></th>`;
+    }).join("");
+    
+    const trs = rows.map((r, idx) => {
+      const cells = headers.map(h => {
+        const v = String(r[h] ?? "");
+        return `<td title="${esc(v)}">${esc(v)}</td>`;
+      }).join("");
+      
+      const detail = `<tr class="detail" hidden data-for="${idx}">
+        <td colspan="${headers.length}">
+          <dl>${headers.map(h => `<dt>${esc(h)}</dt><dd>${esc(r[h] ?? "")}</dd>`).join("")}</dl>
+          <button class="copy-btn" onclick="navigator.clipboard.writeText(this.parentElement.innerText.replace(/Copy Row/g,'').trim()); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy Row to Clipboard',2000);">Copy Row to Clipboard</button>
+        </td>
+      </tr>`;
+      return `<tr class="row" data-idx="${idx}">${cells}</tr>${detail}`;
+    }).join("");
+
+    const tableClass = d.isLog ? "grid logfile" : "grid";
+
+    html += `<div class="no-print" style="margin:14px 0 4px; display:flex; align-items:center; gap:8px">
+      <span class="filebadge">${esc(d.fileName)}</span>
+      <span style="font-size:12.5px;color:var(--muted)">
+        ${esc(d.schema)} · ${rows.length} row(s) · click a row for full payload/copy
+      </span>
+    </div><table class="${tableClass}"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+  }
+  return html || `<div class="empty">No matching rows.</div>`;
+}
+
+function wireTableClicks(root) {
+  root.querySelectorAll("table.grid th[data-key]").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.getAttribute("data-key");
+      if (state.sort.key === k) state.sort.dir *= -1; else { state.sort.key = k; state.sort.dir = 1; }
+      refresh();
+    });
+  });
+  root.querySelectorAll("table.grid tr.row").forEach(tr => {
+    tr.addEventListener("click", () => {
+      const idx = tr.getAttribute("data-idx");
+      const detail = tr.parentElement.querySelector(`tr.detail[data-for="${idx}"]`);
+      if (detail) detail.hidden = !detail.hidden;
+    });
+  });
+}
+
+const drop = document.getElementById("drop"), fileInput = document.getElementById("file");
+document.getElementById("pick").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", (e) => { handleFiles(e.target.files); fileInput.value = ""; });
+drop.addEventListener("click", () => fileInput.click());
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("hover"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("hover"); }));
+drop.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files); });
+document.getElementById("q").addEventListener("input", (e) => { state.query = e.target.value; refresh(); });
+document.getElementById("viewtoggle").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-view]"); if (!btn) return;
+  state.view = btn.getAttribute("data-view");
+  document.querySelectorAll("#viewtoggle button").forEach(b => b.classList.toggle("on", b === btn));
+  refresh();
+});
+document.getElementById("print").addEventListener("click", () => window.print());
+document.getElementById("clear").addEventListener("click", () => {
+  state.datasets = []; state.query = ""; state.sort = { key: null, dir: 1 };
+  document.getElementById("q").value = ""; setStatus(""); refresh();
+});
+refresh();
+</script>
+</body>
+</html>
