@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tablog - CSV, TSV, & Log Viewer by Tekzilver</title>
+<title>Tablog v1.1 - JSON, CSV, TSV & Log Viewer by Tekzilver</title>
 <!-- Open Source Placeholder: Users can drop in their own favicon.ico -->
 <link rel="icon" href="favicon.ico" type="image/x-icon">
 <style>
@@ -11,20 +11,31 @@
     --fg:#1c1e21; --muted:#606770; --bg:#f5f6f7; --card:#fff;
     --border:#dcdfe3; --accent:#1558b0; --accent-bg:#e8f0fb;
     --chip:#eef2f7; --warn:#a13b00; --warn-bg:#fff4e5; --warn-border:#f8c971;
-    --ok:#1a7f37;
+    --ok:#1a7f37; --code-bg:#fafbfc;
   }
+  
+  /* DARK MODE VARIABLES */
+  [data-theme="dark"] {
+    --fg:#e4e6eb; --muted:#b0b3b8; --bg:#18191a; --card:#242526;
+    --border:#3e4042; --accent:#4599ff; --accent-bg:#263951;
+    --chip:#3a3b3c; --warn:#ffb84d; --warn-bg:#3d2b16; --warn-border:#a86b15;
+    --ok:#2ecc71; --code-bg:#1e1f20;
+  }
+
   * { box-sizing: border-box; }
   html,body { margin:0; padding:0; }
   body {
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     color: var(--fg); background: var(--bg);
     display: flex; flex-direction: column; min-height: 100vh;
+    transition: background 0.2s, color 0.2s;
   }
   
   /* HEADER */
   header {
-    position: sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--border);
+    position: sticky; top:0; z-index:10; background:var(--card); border-bottom:1px solid var(--border);
     padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    transition: background 0.2s, border-color 0.2s;
   }
   header .logo-container {
     display: flex; align-items: center; justify-content: center;
@@ -41,21 +52,24 @@
   .warning-banner {
     background: var(--warn-bg); border-bottom: 1px solid var(--warn-border);
     color: var(--warn); padding: 10px 16px; font-size: 13px; text-align: center; font-weight: 500;
+    display: none; /* Hidden by default, shown via JS if needed */
   }
   .warning-banner strong { font-weight: 700; }
 
   /* CONTROLS */
   button {
-    font:inherit; padding:6px 12px; border:1px solid var(--border); background:#fff;
-    border-radius:6px; cursor:pointer; color:var(--fg);
+    font:inherit; padding:6px 12px; border:1px solid var(--border); background:var(--card);
+    border-radius:6px; cursor:pointer; color:var(--fg); transition: all 0.15s;
   }
-  button:hover { border-color:#b6bcc4; }
+  button:hover { border-color:#888; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button.primary:hover { filter:brightness(1.05); }
+  button.primary:hover { filter:brightness(1.1); }
   button:disabled { opacity:.5; cursor:default; }
   input[type=search] {
     font:inherit; padding:6px 10px; border:1px solid var(--border); border-radius:6px; min-width:260px;
+    background:var(--card); color:var(--fg);
   }
+  input[type=search]::placeholder { color:var(--muted); }
   .viewtoggle { display:inline-flex; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
   .viewtoggle button { border:0; border-radius:0; padding:6px 10px; }
   .viewtoggle button.on { background:var(--accent-bg); color:var(--accent); font-weight:600; }
@@ -65,13 +79,14 @@
 
   footer {
     text-align: center; padding: 20px; font-size: 12px; color: var(--muted);
-    border-top: 1px solid var(--border); background: #fff; margin-top: 40px;
+    border-top: 1px solid var(--border); background: var(--card); margin-top: 40px;
+    transition: background 0.2s, border-color 0.2s;
   }
   footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
   footer a:hover { text-decoration: underline; }
 
   #drop {
-    border:2px dashed var(--border); border-radius:12px; background:#fff;
+    border:2px dashed var(--border); border-radius:12px; background:var(--card);
     padding:34px 18px; text-align:center; color:var(--muted); cursor:pointer;
     transition: border-color .15s, background .15s;
   }
@@ -89,7 +104,7 @@
     margin:14px 0; overflow:hidden;
   }
   .poc-head {
-    padding:12px 14px; border-bottom:1px solid var(--border); background:#fafbfc;
+    padding:12px 14px; border-bottom:1px solid var(--border); background:var(--code-bg);
     display:flex; gap:10px; align-items:baseline; flex-wrap:wrap;
   }
   .poc-head .name { font-size:16px; font-weight:650; }
@@ -99,14 +114,14 @@
 
   .snap { border-top:1px dashed var(--border); padding:12px 14px; }
   .snap:first-child { border-top:0; }
-  .snap.latest { background: linear-gradient(0deg, #fbfdff, #fbfdff); }
+  .snap.latest { background:var(--accent-bg); }
   .badge {
     display:inline-block; font-size:11.5px; font-weight:600; letter-spacing:.02em;
     padding:2px 8px; border-radius:999px; background:var(--chip); color:var(--muted);
     text-transform:uppercase;
   }
-  .badge.created { background:#e6f4ea; color:var(--ok); }
-  .badge.modified { background:var(--warn-bg); color:var(--warn); }
+  .badge.created { background:rgba(26, 127, 55, 0.15); color:var(--ok); }
+  .badge.modified { background:rgba(161, 59, 0, 0.15); color:var(--warn); }
   .badge.current { background:var(--accent-bg); color:var(--accent); }
   .snap-head { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
   .snap-head .date { font-weight:600; }
@@ -117,7 +132,7 @@
   dl.fields dd.empty::after { content:"—"; color:var(--border); }
 
   /* TABLES */
-  table.grid { border-collapse:collapse; width:100%; background:#fff;
+  table.grid { border-collapse:collapse; width:100%; background:var(--card);
     border:1px solid var(--border); border-radius:8px; overflow:hidden; table-layout: auto; }
   table.grid th, table.grid td {
     border-bottom:1px solid var(--border); padding:7px 9px; text-align:left; vertical-align:top;
@@ -126,20 +141,19 @@
   
   table.grid.logfile td { max-width: 900px; }
   
-  /* Fixed sticky header position */
-  table.grid th { background:#fafbfc; font-weight:600; cursor:pointer; user-select:none; position:sticky; top:0; z-index: 5; }
-  table.grid th:hover { background:#f0f2f5; }
+  table.grid th { background:var(--code-bg); font-weight:600; cursor:pointer; user-select:none; position:sticky; top:0; z-index: 5; }
+  table.grid th:hover { background:var(--chip); }
   table.grid th .arrow { color:var(--border); margin-left:4px; }
   table.grid tr.row { cursor:pointer; }
-  table.grid tr.row:hover td { background:#fbfdff; }
-  table.grid tr.detail td { background:#fafbfc; white-space:pre-wrap; font-size:12.5px; }
-  table.grid tr.detail dl { display:grid; grid-template-columns:150px 1fr; gap:3px 12px; margin:0; }
+  table.grid tr.row:hover td { background:var(--accent-bg); }
+  table.grid tr.detail td { background:var(--code-bg); white-space:pre-wrap; font-size:12.5px; }
+  table.grid tr.detail dl { display:grid; grid-template-columns:200px 1fr; gap:3px 12px; margin:0; }
   table.grid tr.detail dt { color:var(--muted); }
   table.grid tr.detail dd { margin:0; white-space:pre-wrap; font-family: ui-monospace, monospace; }
   
   .copy-btn {
-    margin-top: 10px; background: #fff; border: 1px solid var(--border);
-    padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;
+    margin-top: 10px; background: var(--card); border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; color: var(--fg);
   }
   .copy-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
 
@@ -148,12 +162,12 @@
   
   @media print {
     header, .warning-banner, #drop, #status, .no-print, footer, .copy-btn { display:none !important; }
-    body { background:#fff; }
+    body { background:#fff; color:#000; }
     main { max-width:none; padding:0; }
     .poc { break-inside: avoid; border-color:#bbb; }
     .snap { break-inside: avoid; }
     table.grid { font-size:11px; }
-    table.grid th { position:static; }
+    table.grid th { position:static; background:#f0f0f0; }
     table.grid td { max-width:none; white-space:pre-wrap; }
     a { color:inherit; text-decoration:none; }
   }
@@ -164,7 +178,6 @@
 <header>
   <a href="https://tekzilver.com" target="_blank" title="Powered by Tekzilver" class="no-print">
     <div class="logo-container">
-      <!-- Open Source Placeholder: Users can drop in their own logo.png -->
       <img src="logo.png" alt="Logo" onerror="this.style.display='none'">
     </div>
   </a>
@@ -176,20 +189,21 @@
     <button data-view="cards">Cards</button>
     <button data-view="table">Table</button>
   </div>
+  <button id="themeToggle" title="Toggle Dark Mode">🌙</button>
   <button id="print" disabled>Print</button>
   <button id="clear" disabled>Clear</button>
   <button class="primary" id="pick">Choose files…</button>
-  <input type="file" id="file" multiple accept=".tsv,.txt,.csv,.log,text/tab-separated-values,text/csv,text/plain" hidden>
+  <input type="file" id="file" multiple accept=".tsv,.txt,.csv,.log,.json,.jsonl,text/tab-separated-values,text/csv,application/json,text/plain" hidden>
 </header>
 
-<div class="warning-banner">
+<div class="warning-banner" id="warnBanner">
   ⚠️ <strong>Security Warning:</strong> Always exercise caution when copying payload data to your clipboard, as it may contain malicious code. Tekzilver will not be responsible for any consequences in any way. Users use Tablog at their own risk.
 </div>
 
 <main>
   <div id="drop">
-    <div><strong>Drop CSV, TSV, or Log files here</strong> or click to choose</div>
-    <div class="hint">Multiple files OK · Comma, Tab, or Space delimited · parsed locally, never uploaded</div>
+    <div><strong>Drop CSV, TSV, JSON, or Log files here</strong> or click to choose</div>
+    <div class="hint">Multiple files OK · Comma, Tab, Space, or JSON delimited · parsed locally, never uploaded</div>
   </div>
   <div id="status"></div>
   <div id="output"></div>
@@ -203,6 +217,24 @@
 <script>
 "use strict";
 
+/* ============================================================
+   THEME TOGGLE
+   ============================================================ */
+const themeBtn = document.getElementById("themeToggle");
+const currentTheme = localStorage.getItem("tablog-theme") || "light";
+document.documentElement.setAttribute("data-theme", currentTheme);
+themeBtn.innerText = currentTheme === "dark" ? "☀️" : "🌙";
+
+themeBtn.addEventListener("click", () => {
+  const newTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", newTheme);
+  localStorage.setItem("tablog-theme", newTheme);
+  themeBtn.innerText = newTheme === "dark" ? "☀️" : "🌙";
+});
+
+/* ============================================================
+   PARSERS
+   ============================================================ */
 function parseDelimited(text, delimiter) {
   const rows = [];
   let row = [], field = "", i = 0, inQuotes = false, n = text.length;
@@ -236,12 +268,37 @@ function parseDelimited(text, delimiter) {
   return rows;
 }
 
+function flattenJson(obj, prefix = '') {
+  let result = {};
+  for (const key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      const val = obj[key];
+      const newKey = prefix ? prefix + '.' + key : key;
+      if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+        Object.assign(result, flattenJson(val, newKey));
+      } else if (Array.isArray(val)) {
+        result[newKey] = JSON.stringify(val);
+      } else {
+        result[newKey] = val;
+      }
+    }
+  }
+  return result;
+}
+
 function detectDelimiterAndSchema(text) {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      return { delim: "json", isLog: false, isJson: true };
+  }
+  
   const lines = text.split(/\r?\n/).filter(l => l.trim() !== "").slice(0, 5);
-  if (!lines.length) return { delim: "\t", isLog: false };
+  if (!lines.length) return { delim: "\t", isLog: false, isJson: false };
+  
   const logRegex = /^(\S+) (\S+) (\S+) \[([^\]]+)\] "([^"]*)"/;
   const isLog = lines.every(l => logRegex.test(l));
-  if (isLog) return { delim: " ", isLog: true };
+  if (isLog) return { delim: " ", isLog: true, isJson: false };
+  
   const line = lines[0];
   let tabs = 0, commas = 0, inQ = false;
   for (let i = 0; i < line.length; i++) {
@@ -250,7 +307,7 @@ function detectDelimiterAndSchema(text) {
     else if (!inQ && c === "\t") tabs++;
     else if (!inQ && c === ",") commas++;
   }
-  return { delim: tabs >= commas ? "\t" : ",", isLog: false };
+  return { delim: tabs >= commas ? "\t" : ",", isLog: false, isJson: false };
 }
 
 const POC_REQUIRED = ["POC Handle", "Action Date", "Action"];
@@ -264,31 +321,61 @@ function ingestFile(file) {
     reader.onload = () => {
       try {
         const text = String(reader.result);
-        const { delim, isLog } = detectDelimiterAndSchema(text);
-        let rows = parseDelimited(text, delim);
+        const { delim, isLog, isJson } = detectDelimiterAndSchema(text);
+        let rows = [];
         let headers, body, schema;
         
-        if (isLog) {
-          headers = ["IP", "Identity", "User", "Date", "Request", "Status", "Size", "Referrer", "User-Agent"];
-          body = rows.map(r => {
-            const obj = {};
-            for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? "";
-            return obj;
+        if (isJson) {
+          let parsed;
+          try {
+            parsed = JSON.parse(text);
+          } catch (e) {
+            // Try JSONL (newline delimited JSON)
+            parsed = text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
+          }
+          
+          const arr = Array.isArray(parsed) ? parsed : [parsed];
+          body = arr.map(obj => flattenJson(obj));
+          
+          // Extract all unique keys for headers
+          const keySet = new Set();
+          body.forEach(obj => Object.keys(obj).forEach(k => keySet.add(k)));
+          headers = Array.from(keySet);
+          
+          // Fill missing keys with empty string
+          body = body.map(obj => {
+            const newObj = {};
+            headers.forEach(h => newObj[h] = obj[h] !== undefined ? String(obj[h]) : "");
+            return newObj;
           });
-          schema = "log file";
+          
+          schema = "JSON data";
         } else {
+          rows = parseDelimited(text, delim);
           if (!rows.length) return resolve({ fileName: file.name, error: "empty file" });
-          headers = rows[0].map(normHeader);
-          body = rows.slice(1).map(r => {
-            const obj = {};
-            for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? "";
-            return obj;
-          });
-          const lower = headers.map(h => h.toLowerCase());
-          const has = (name) => lower.includes(name.toLowerCase());
-          schema = POC_REQUIRED.every(has) ? "contact history" : "generic data";
+          
+          if (isLog) {
+            headers = ["IP", "Identity", "User", "Date", "Request", "Status", "Size", "Referrer", "User-Agent"];
+            body = rows.map(r => {
+              const obj = {};
+              for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? "";
+              return obj;
+            });
+            schema = "log file";
+          } else {
+            headers = rows[0].map(normHeader);
+            body = rows.slice(1).map(r => {
+              const obj = {};
+              for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? "";
+              return obj;
+            });
+            const lower = headers.map(h => h.toLowerCase());
+            const has = (name) => lower.includes(name.toLowerCase());
+            schema = POC_REQUIRED.every(has) ? "contact history" : "generic data";
+          }
         }
-        resolve({ fileName: file.name, headers, rows: body, schema, isLog, delimiter: delim });
+        
+        resolve({ fileName: file.name, headers, rows: body, schema, isLog, isJson, delimiter: delim });
       } catch (e) {
         resolve({ fileName: file.name, error: e.message });
       }
@@ -314,6 +401,11 @@ async function handleFiles(fileList) {
     parts.push(`<span class="ok">Loaded ${ok.length} file(s), ${total} row(s).</span>`);
     const schemas = [...new Set(ok.map(d => d.schema))];
     parts.push("Detected: " + schemas.map(s => `<em>${s}</em>`).join(", ") + ".");
+    
+    // Show warning if logs or JSON are loaded
+    if (ok.some(d => d.isLog || d.isJson)) {
+      document.getElementById("warnBanner").style.display = "block";
+    }
   }
   if (bad.length) parts.push(`<span class="err">Failed: ` + bad.map(b => `${b.fileName} (${b.error})`).join("; ") + `</span>`);
   setStatus(parts.join(" "));
@@ -457,7 +549,7 @@ function renderAllTables(datasets) {
       return `<tr class="row" data-idx="${idx}">${cells}</tr>${detail}`;
     }).join("");
 
-    const tableClass = d.isLog ? "grid logfile" : "grid";
+    const tableClass = (d.isLog || d.isJson) ? "grid logfile" : "grid";
 
     html += `<div class="no-print" style="margin:14px 0 4px; display:flex; align-items:center; gap:8px">
       <span class="filebadge">${esc(d.fileName)}</span>
@@ -503,7 +595,9 @@ document.getElementById("viewtoggle").addEventListener("click", (e) => {
 document.getElementById("print").addEventListener("click", () => window.print());
 document.getElementById("clear").addEventListener("click", () => {
   state.datasets = []; state.query = ""; state.sort = { key: null, dir: 1 };
-  document.getElementById("q").value = ""; setStatus(""); refresh();
+  document.getElementById("q").value = ""; setStatus(""); 
+  document.getElementById("warnBanner").style.display = "none";
+  refresh();
 });
 refresh();
 </script>
