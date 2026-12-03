@@ -1,6 +1,6 @@
 # Tablog
 
-**The free and open-source CSV, TSV, and Apache/Nginx Log File Viewer by Tekzilver.**
+**The free CSV, TSV, and Apache/Nginx Log File Viewer by Tekzilver.**
 
 Tablog is a lightweight, zero-dependency, single-file HTML application that runs entirely in your browser. No servers, no uploads, no build steps. Just drop your files in and go.
 
